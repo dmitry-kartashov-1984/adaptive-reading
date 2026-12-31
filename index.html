@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Адаптивный тренажёр чтения главы</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #f2f4f8;
+      color: #1f2430;
+      font: 16px/1.45 "Segoe UI", Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 1050px;
+      margin: 24px auto;
+      padding: 24px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 28px rgba(20, 30, 60, .10);
+    }
+
+    h1, h2, h3 { line-height: 1.2; margin-top: 0; }
+    .top-line { color: #667; font-size: .95rem; margin-bottom: 6px; }
+    .muted { color: #5b6472; }
+    .small { font-size: .9rem; color: #5b6472; }
+
+    .block {
+      border: 1px solid #d7dbe7;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 10px 0;
+      background: #fafbff;
+    }
+
+    .block-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-weight: 650;
+      margin-bottom: 6px;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, .72);
+      border: 1px solid rgba(0, 0, 0, .10);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: .85rem;
+      font-weight: 600;
+    }
+
+    .question-block {
+      border: 1px solid #c9d2ef;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 12px 0;
+      background: #fbfcff;
+    }
+
+    .question {
+      margin: 10px 0;
+      padding: 10px;
+      border: 1px solid #e6e9f4;
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    .options {
+      display: grid;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .option {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      padding: 7px 9px;
+      border: 1px solid #e1e6f3;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .option input { margin-top: 3px; }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: #e6e9f5;
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    button.primary { background: #2b59ff; color: #fff; }
+    button.danger { background: #c0392b; color: #fff; }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 16px 0;
+    }
+
+    .results .result {
+      padding: 9px 11px;
+      border-radius: 10px;
+      margin: 6px 0;
+      border: 1px solid #cbd3e1;
+      background: #f9fafc;
+    }
+
+    .result.pass { background: #e9f8ee; border-color: #79c99e; }
+    .result.fail { background: #fff0f0; border-color: #e5989b; }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .card {
+      border: 1px solid #d8def0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fbfcff;
+    }
+
+    .card .label { color: #5b6472; font-size: .9rem; margin-bottom: 4px; }
+    .card .value { font-size: 1.3rem; font-weight: 750; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 12px 0;
+    }
+
+    .tab.active {
+      background: #2b59ff;
+      color: #fff;
+    }
+
+    .legend {
+      height: 18px;
+      border-radius: 9px;
+      margin: 10px 0;
+      border: 1px solid rgba(0,0,0,.12);
+      background: linear-gradient(to right, rgb(255,160,160), rgb(190,140,255));
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      background: #fff;
+      border: 1px solid #d8def0;
+      border-radius: 12px;
+      margin: 10px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: .95rem;
+    }
+
+    th, td {
+      border: 1px solid #d8def0;
+      padding: 7px 8px;
+      vertical-align: top;
+    }
+
+    details {
+      margin: 10px 0;
+    }
+
+    details.block {
+      padding: 10px 12px;
+    }
+
+    details.block summary {
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    .paragraph {
+      margin: 18px 0;
+    }
+  </style>
+</head>
+<body>
+  <main id="app" class="container"></main>
+
+  <script>
+    "use strict";
+
+    const PASS_THRESHOLD = 2 / 3;
+
+    const CHAPTER = {
+      title: "Глава. Основы многопоточного программирования на C++",
+      paragraphs: [
+        {
+          id: "p1",
+          title: "Параграф 1. Процессы, потоки и производительность",
+          blocks: [
+            {
+              id: "p1b1",
+              complexity: "Абзац 1. Базовый уровень",
+              text: "Процесс — это выполняемая программа, которой операционная система выделила собственное адресное пространство и ресурсы. Поток существует внутри процесса и использует его память, но имеет собственный счётчик инструкций и регистры. Несколько потоков позволяют программе одновременно обслуживать пользовательский ввод и выполнять вычисления.",
+              questions: [
+                {
+                  text: "Что такое процесс?",
+                  options: [
+                    "Программа, выполняемая в собственном адресном пространстве",
+                    "Отдельная функция внутри программы",
+                    "Файл на диске",
+                    "Поток, не использующий память"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Как поток обычно связан с процессом?",
+                  options: [
+                    "Использует память и ресурсы своего процесса",
+                    "Всегда имеет полностью отдельную память",
+                    "Не относится к процессу",
+                    "Запрещает доступ к данным процесса"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Какая типичная цель многопоточности?",
+                  options: [
+                    "Повысить отзывчивость и использовать несколько ядер",
+                    "Усложнить код без практической пользы",
+                    "Автоматически уменьшить потребление памяти",
+                    "Запретить доступ к общим данным"
+                  ],
+                  correct: 0
+                }
+              ]
+            },
+            {
+              id: "p1b2",
+              complexity: "Абзац 2. Средний уровень",
+              text: "В современном C++ поток можно создать с помощью std::thread. Функция, переданная в конструктор, начинает выполняться в новом потоке. Чтобы дождаться завершения потока, используют join(), а для перевода потока в фоновый режим — detach(). Если объект потока уничтожен, а поток не присоединён и не переведён в фон, поведение может быть аварийным.",
+              questions: [
+                {
+                  text: "Какой заголовочный файл обычно нужен для std::thread?",
+                  options: [
+                    "<thread>",
+                    "<iostream>",
+                    "<vector>",
+                    "<cstdio>"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Что делает join() у потока?",
+                  options: [
+                    "Ожидает завершения потока",
+                    "Создаёт новый поток",
+                    "Удаляет процесс",
+                    "Останавливает операционную систему"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Что может произойти, если уничтожить объект std::thread без join() или detach()?",
+                  options: [
+                    "Возможно аварийное завершение программы",
+                    "Поток автоматически продолжится безопасно",
+                    "Операционная система всегда проигнорирует такой поток",
+                    "Ничего, память потока не важна"
+                  ],
+                  correct: 0
+                }
+              ]
+            },
+            {
+              id: "p1b3",
+              complexity: "Абзац 3. Продвинутый уровень",
+              text: "Производительность многопоточных программ ограничена законом Амдала: ускорение зависит от доли последовательного кода. Дополнительная проблема — false sharing, когда потоки изменяют разные переменные, лежащие в одной кэш-линии. Чтобы уменьшить эффект, данные выравнивают или дополняют прокладками, чтобы потоки работали с разными кэш-линиями.",
+              questions: [
+                {
+                  text: "Что такое false sharing?",
+                  options: [
+                    "Потоки изменяют разные данные в одной кэш-линии, что замедляет работу",
+                    "Потоки используют разные файлы",
+                    "Потоки имеют разные имена",
+                    "Потоки работают только последовательно"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Как можно уменьшить false sharing?",
+                  options: [
+                    "Размещать часто изменяемые данные в отдельных кэш-линиях",
+                    "Увеличивать число потоков без изменения данных",
+                    "Отключать кэш навсегда",
+                    "Использовать один поток всегда"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Что ограничивает закон Амдала?",
+                  options: [
+                    "Максимальное ускорение из-за последовательной части программы",
+                    "Минимальный размер памяти",
+                    "Число переменных в коде",
+                    "Число включаемых заголовков"
+                  ],
+                  correct: 0
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "p2",
+          title: "Параграф 2. Синхронизация и гонки данных",
+          blocks: [
+            {
+              id: "p2b1",
+              complexity: "Абзац 1. Базовый уровень",
+              text: "Мьютекс — это примитив синхронизации, который разрешает одновременно только одному потоку выполнять критическую секцию. Перед входом в защищаемый участок мьютекс блокируют, после выхода — освобождают. В C++ удобно использовать std::lock_guard, который освобождает мьютекс автоматически при выходе из области видимости.",
+              questions: [
+                {
+                  text: "Для чего нужен мьютекс?",
+                  options: [
+                    "Защищать критическую секцию от одновременного доступа",
+                    "Ускорять все операции без ограничений",
+                    "Хранить текст программы",
+                    "Отключать потоки"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Что может произойти, если поток дважды заблокирует обычный (не рекурсивный) мьютекс, уже владея им?",
+                  options: [
+                    "Возникнет взаимная блокировка (deadlock)",
+                    "Поток завершится автоматически",
+                    "Мьютекс удалится",
+                    "Операционная система перезагрузится"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Чем удобен std::lock_guard?",
+                  options: [
+                    "Автоматически освобождает мьютекс при выходе из области видимости",
+                    "Он создаёт потоки",
+                    "Он заменяет все данные",
+                    "Он отключает процессор"
+                  ],
+                  correct: 0
+                }
+              ]
+            },
+            {
+              id: "p2b2",
+              complexity: "Абзац 2. Средний уровень",
+              text: "Гонка данных возникает, когда два или более потока обращаются к общим данным без синхронизации и хотя бы один доступ — запись. Для ожидания события используют condition_variable вместе с мьютексом. Ожидание обычно пишут в цикле с предикатом, так как возможны ложные пробуждения.",
+              questions: [
+                {
+                  text: "Почему wait() у condition_variable обычно используют в цикле с предикатом?",
+                  options: [
+                    "Из-за ложных пробуждений и необходимости повторной проверки условия",
+                    "Чтобы увеличить код без причины",
+                    "Чтобы отключить мьютекс",
+                    "Чтобы удалить поток"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Что такое гонка данных?",
+                  options: [
+                    "Неопределённое поведение при несинхронизированном доступе к общим данным",
+                    "Быстрая загрузка файла",
+                    "Специальный режим компилятора",
+                    "Тип цикла"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Какую проблему решает атомарная операция?",
+                  options: [
+                    "Выполняется как единое неделимое действие, исключая частичное чтение/запись",
+                    "Ускоряет любой код автоматически",
+                    "Отменяет потребность в памяти",
+                    "Заменяет функции"
+                  ],
+                  correct: 0
+                }
+              ]
+            },
+            {
+              id: "p2b3",
+              complexity: "Абзац 3. Продвинутый уровень",
+              text: "Lock-free структуры данных используют атомарные операции, например compare-and-swap. Такие алгоритмы не блокируют потоки мьютексами, но требуют аккуратных порядков памяти. Например, memory_order_relaxed гарантирует атомарность, но не задаёт строгие отношения видимости между другими операциями. Отдельная проблема — приоритетная инверсия, когда низкоприоритетный поток удерживает ресурс, нужный высокоприоритетному.",
+              questions: [
+                {
+                  text: "Что делает compare-and-swap (CAS)?",
+                  options: [
+                    "Меняет значение, если текущее значение совпадает с ожидаемым",
+                    "Копирует файлы",
+                    "Создаёт мьютекс",
+                    "Удаляет потоки"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Что обычно означает memory_order_relaxed?",
+                  options: [
+                    "Гарантирует атомарность, но не задаёт строгий порядок между операциями",
+                    "Полностью запрещает потоки",
+                    "Ускоряет ввод-вывод",
+                    "Автоматически освобождает память"
+                  ],
+                  correct: 0
+                },
+                {
+                  text: "Что такое приоритетная инверсия?",
+                  options: [
+                    "Низкоприоритетный поток удерживает ресурс, нужный высокоприоритетному",
+                    "Высокоприоритетный поток никогда не использует ресурсы",
+                    "Потоки меняют имена",
+                    "Очередь становится пустой"
+                  ],
+                  correct: 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    const state = {
+      phase: "intro",
+      paragraphIndex: 0,
+      failedBlocks: [],
+      learning: {},
+      final: {},
+      records: []
+    };
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function shuffle(array) {
+      const a = [...array];
+      for (let i = a.length - 1; i > 0; --i) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function average(values) {
+      if (!values || !values.length) return null;
+      return values.reduce((sum, v) => sum + v, 0) / values.length;
+    }
+
+    function percent(score) {
+      if (score === null || score === undefined || Number.isNaN(score)) return "—";
+      return `${Math.round(score * 100)}%`;
+    }
+
+    function formatDelta(score) {
+      if (score === null || score === undefined || Number.isNaN(score)) return "—";
+      const sign = score > 0 ? "+" : "";
+      return `${sign}${Math.round(score * 100)}%`;
+    }
+
+    function scoreToColor(score) {
+      if (score === null || score === undefined || Number.isNaN(score)) return "#e5e7eb";
+      const t = Math.max(0, Math.min(1, score));
+      const start = [255, 160, 160]; // красный, смягчённый
+      const end = [190, 140, 255];   // фиолетовый, смягчённый
+      const r = Math.round(start[0] + (end[0] - start[0]) * t);
+      const g = Math.round(start[1] + (end[1] - start[1]) * t);
+      const b = Math.round(start[2] + (end[2] - start[2]) * t);
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function pearson(x, y) {
+      if (!x || !y || x.length !== y.length || x.length < 2) return 0;
+      const n = x.length;
+      let sumX = 0, sumY = 0;
+      for (let i = 0; i < n; ++i) {
+        sumX += x[i];
+        sumY += y[i];
+      }
+      const meanX = sumX / n;
+      const meanY = sumY / n;
+
+      let cov = 0;
+      let varX = 0;
+      let varY = 0;
+
+      for (let i = 0; i < n; ++i) {
+        const dx = x[i] - meanX;
+        const dy = y[i] - meanY;
+        cov += dx * dy;
+        varX += dx * dx;
+        varY += dy * dy;
+      }
+
+      if (varX === 0 || varY === 0) return 0;
+      return cov / Math.sqrt(varX * varY);
+    }
+
+    function linearSlope(x, y) {
+      if (!x || !y || x.length !== y.length || x.length < 2) return 0;
+      const n = x.length;
+      let sumX = 0, sumY = 0;
+      for (let i = 0; i < n; ++i) {
+        sumX += x[i];
+        sumY += y[i];
+      }
+      const meanX = sumX / n;
+      const meanY = sumY / n;
+
+      let cov = 0;
+      let varX = 0;
+
+      for (let i = 0; i < n; ++i) {
+        const dx = x[i] - meanX;
+        const dy = y[i] - meanY;
+        cov += dx * dy;
+        varX += dx * dx;
+      }
+
+      if (varX === 0) return 0;
+      return cov / varX;
+    }
+
+    function initLearningState() {
+      state.learning = {};
+      CHAPTER.paragraphs.forEach(p => {
+        p.blocks.forEach(b => {
+          state.learning[b.id] = {
+            blockId: b.id,
+            paragraphId: p.id,
+            attempts: 0,
+            firstScore: null,
+            lastScore: null,
+            passed: false,
+            givenUp: false
+          };
+        });
+      });
+    }
+
+    function allBlocks() {
+      return CHAPTER.paragraphs.flatMap(p => p.blocks);
+    }
+
+    function getBlockById(id) {
+      return allBlocks().find(b => b.id === id) || null;
+    }
+
+    function qName(blockId, qIndex) {
+      return `q_${blockId}_${qIndex}`;
+    }
+
+    function blockTextHTML(block, badgeText = null, score = undefined) {
+      const style = score === undefined ? "" : ` style="background:${scoreToColor(score)}"`;
+      const badge = badgeText ? `<span class="badge">${escapeHtml(badgeText)}</span>` : "";
+      return `
+        <div class="block" ${style}>
+          <div class="block-head">
+            <span>${escapeHtml(block.complexity)}</span>
+            ${badge}
+          </div>
+          <p>${escapeHtml(block.text)}</p>
+        </div>
+      `;
+    }
+
+    function questionHTML(block, qIndex) {
+      const q = block.questions[qIndex];
+      const optionIndexes = shuffle(q.options.map((_, i) => i));
+      const name = qName(block.id, qIndex);
+
+      const optionsHtml = optionIndexes.map(originalIndex => {
+        return `
+          <label class="option">
+            <input type="radio" name="${name}" value="${originalIndex}">
+            <span>${escapeHtml(q.options[originalIndex])}</span>
+          </label>
+        `;
+      }).join("");
+
+      return `
+        <div class="question">
+          <p><strong>${escapeHtml(q.text)}</strong></p>
+          <div class="options">${optionsHtml}</div>
+        </div>
+      `;
+    }
+
+    function blockQuestionsHTML(block) {
+      return `
+        <fieldset class="question-block">
+          <legend>${escapeHtml(block.complexity)}: вопросы</legend>
+          ${block.questions.map((_, qi) => questionHTML(block, qi)).join("")}
+        </fieldset>
+      `;
+    }
+
+    function evaluateForm(form, blocks) {
+      const fd = new FormData(form);
+
+      return blocks.map(block => {
+        let correct = 0;
+
+        block.questions.forEach((q, qi) => {
+          const value = fd.get(qName(block.id, qi));
+          if (value !== null && Number(value) === q.correct) {
+            correct++;
+          }
+        });
+
+        const total = block.questions.length;
+        const score = total ? correct / total : 0;
+
+        return {
+          blockId: block.id,
+          correct,
+          total,
+          score,
+          passed: score >= PASS_THRESHOLD
+        };
+      });
+    }
+
+    function addLearningResult(paragraphId, result) {
+      const s = state.learning[result.blockId];
+      s.attempts += 1;
+
+      if (s.firstScore === null) s.firstScore = result.score;
+      s.lastScore = result.score;
+
+      if (result.passed) s.passed = true;
+
+      state.records.push({
+        phase: "learning",
+        paragraphId,
+        blockId: result.blockId,
+        attempt: s.attempts,
+        score: result.score,
+        passed: result.passed
+      });
+    }
+
+    function renderIntro() {
+      state.phase = "intro";
+      const app = document.getElementById("app");
+
+      app.innerHTML = `
+        <h1>${escapeHtml(CHAPTER.title)}</h1>
+        <p>
+          Это адаптивный тренажёр чтения главы. Сначала вы проходите параграфы и отвечаете на вопросы
+          по каждому абзацу. Порог прохождения абзаца: <strong>${Math.round(PASS_THRESHOLD * 100)}%</strong>.
+          Если абзац не пройден, он показывается снова. Правильные ответы не показываются.
+        </p>
+        <p>
+          После всех параграфов будет итоговый тест по всей главе. В конце строится цветовая карта текста,
+          график успеваемости и коэффициент корреляции результатов с количеством попыток.
+        </p>
+        <div class="controls">
+          <button id="startBtn" class="primary">Начать прохождение</button>
+        </div>
+      `;
+
+      document.getElementById("startBtn").onclick = () => {
+        state.records = [];
+        state.final = {};
+        state.failedBlocks = [];
+        state.paragraphIndex = 0;
+        initLearningState();
+        renderParagraph();
+      };
+    }
+
+    function renderParagraph() {
+      state.phase = "paragraph";
+      const paragraph = CHAPTER.paragraphs[state.paragraphIndex];
+      const app = document.getElementById("app");
+
+      app.innerHTML = `
+        <div class="top-line">${escapeHtml(CHAPTER.title)}</div>
+        <h2>${escapeHtml(paragraph.title)}</h2>
+        <p class="muted">
+          Порог прохождения абзаца: ${Math.round(PASS_THRESHOLD * 100)}%.
+          Правильные ответы не показываются.
+        </p>
+
+        ${paragraph.blocks.map(b => blockTextHTML(b)).join("")}
+
+        <form id="quizForm">
+          ${paragraph.blocks.map(b => blockQuestionsHTML(b)).join("")}
+          <div class="controls">
+            <button type="submit" class="primary">Ответить на вопросы параграфа</button>
+          </div>
+        </form>
+      `;
+
+      document.getElementById("quizForm").addEventListener("submit", onSubmitParagraph);
+    }
+
+    function onSubmitParagraph(e) {
+      e.preventDefault();
+
+      const paragraph = CHAPTER.paragraphs[state.paragraphIndex];
+      const results = evaluateForm(e.target, paragraph.blocks);
+
+      results.forEach(r => addLearningResult(paragraph.id, r));
+
+      const failed = results
+        .filter(r => !state.learning[r.blockId].passed)
+        .map(r => r.blockId);
+
+      state.failedBlocks = failed;
+      showParagraphAttemptResults(paragraph, results, failed);
+    }
+
+    function showParagraphAttemptResults(paragraph, results, failed) {
+      const app = document.getElementById("app");
+      const isLast = state.paragraphIndex === CHAPTER.paragraphs.length - 1;
+      const nextLabel = isLast
+        ? "Перейти к итоговому тесту"
+        : "Перейти к следующему параграфу";
+
+      const resultsHTML = results.map(r => {
+        const block = getBlockById(r.blockId);
+        return `
+          <div class="result ${r.passed ? "pass" : "fail"}">
+            ${escapeHtml(block.complexity)}: ${r.correct}/${r.total} (${percent(r.score)}).
+            ${r.passed ? "Порог пройден." : "Порог не пройден."}
+            Правильные ответы не показываются.
+          </div>
+        `;
+      }).join("");
+
+      const controls = failed.length
+        ? `
+          <div class="controls">
+            <button id="retryBtn" class="primary">Повторить непройденные абзацы</button>
+            <button id="giveUpBtn" class="danger" type="button">Сдаться и перейти дальше</button>
+          </div>
+        `
+        : `
+          <div class="controls">
+            <button id="nextBtn" class="primary">${escapeHtml(nextLabel)}</button>
+          </div>
+        `;
+
+      app.innerHTML = `
+        <div class="top-line">${escapeHtml(CHAPTER.title)}</div>
+        <h2>${escapeHtml(paragraph.title)}</h2>
+        <p class="muted">Результат текущей отправки. Порог: ${Math.round(PASS_THRESHOLD * 100)}%.</p>
+        <div class="results">${resultsHTML}</div>
+        ${controls}
+      `;
+
+      if (failed.length) {
+        document.getElementById("retryBtn").onclick = renderRetry;
+        document.getElementById("giveUpBtn").onclick = giveUpFailed;
+      } else {
+        document.getElementById("nextBtn").onclick = nextParagraph;
+      }
+    }
+
+    function renderRetry() {
+      state.phase = "retry";
+
+      const paragraph = CHAPTER.paragraphs[state.paragraphIndex];
+      const failedBlocks = paragraph.blocks.filter(b => state.failedBlocks.includes(b.id));
+
+      if (!failedBlocks.length) {
+        nextParagraph();
+        return;
+      }
+
+      const app = document.getElementById("app");
+
+      app.innerHTML = `
+        <div class="top-line">${escapeHtml(CHAPTER.title)}</div>
+        <h2>${escapeHtml(paragraph.title)}</h2>
+        <p class="muted">
+          Повторное прохождение непройденных абзацев. Правильные ответы не показываются.
+        </p>
+
+        ${failedBlocks.map(b => {
+          const s = state.learning[b.id];
+          return blockTextHTML(b, `Попыток: ${s.attempts}`);
+        }).join("")}
+
+        <form id="quizForm">
+          ${failedBlocks.map(b => blockQuestionsHTML(b)).join("")}
+          <div class="controls">
+            <button type="submit" class="primary">Ответить снова</button>
+            <button id="giveUpBtn" class="danger" type="button">Сдаться и перейти дальше</button>
+          </div>
+        </form>
+      `;
+
+      document.getElementById("quizForm").addEventListener("submit", onSubmitRetry);
+      document.getElementById("giveUpBtn").onclick = giveUpFailed;
+    }
+
+    function onSubmitRetry(e) {
+      e.preventDefault();
+
+      const paragraph = CHAPTER.paragraphs[state.paragraphIndex];
+      const failedBlocks = paragraph.blocks.filter(b => state.failedBlocks.includes(b.id));
+      const results = evaluateForm(e.target, failedBlocks);
+
+      results.forEach(r => addLearningResult(paragraph.id, r));
+
+      const failed = results
+        .filter(r => !state.learning[r.blockId].passed)
+        .map(r => r.blockId);
+
+      state.failedBlocks = failed;
+      showParagraphAttemptResults(paragraph, results, failed);
+    }
+
+    function giveUpFailed() {
+      state.failedBlocks.forEach(id => {
+        state.learning[id].givenUp = true;
+      });
+      nextParagraph();
+    }
+
+    function nextParagraph() {
+      state.paragraphIndex += 1;
+
+      if (state.paragraphIndex < CHAPTER.paragraphs.length) {
+        renderParagraph();
+      } else {
+        renderFinal();
+      }
+    }
+
+    function renderFinal() {
+      state.phase = "final";
+      const app = document.getElementById("app");
+
+      const finalHtml = CHAPTER.paragraphs.map(p => {
+        return `
+          <section class="paragraph">
+            <h2>${escapeHtml(p.title)}</h2>
+
+            ${p.blocks.map(b => `
+              <details class="block">
+                <summary>${escapeHtml(b.complexity)}</summary>
+                <p>${escapeHtml(b.text)}</p>
+              </details>
+            `).join("")}
+
+            ${p.blocks.map(b => blockQuestionsHTML(b)).join("")}
+          </section>
+        `;
+      }).join("");
+
+      app.innerHTML = `
+        <div class="top-line">${escapeHtml(CHAPTER.title)}</div>
+        <h1>Итоговый тест по всей главе</h1>
+        <p class="muted">
+          Вопросы по всем абзацам. Правильные ответы не показываются. Повторные попытки не предусмотрены.
+        </p>
+
+        <form id="quizForm">
+          ${finalHtml}
+          <div class="controls">
+            <button type="submit" class="primary">Завершить итоговый тест</button>
+          </div>
+        </form>
+      `;
+
+      document.getElementById("quizForm").addEventListener("submit", onSubmitFinal);
+    }
+
+    function onSubmitFinal(e) {
+      e.preventDefault();
+
+      const blocks = allBlocks();
+      const results = evaluateForm(e.target, blocks);
+
+      state.final = {};
+
+      results.forEach(r => {
+        state.final[r.blockId] = r.score;
+        state.records.push({
+          phase: "final",
+          blockId: r.blockId,
+          attempt: 1,
+          score: r.score,
+          passed: r.passed
+        });
+      });
+
+      renderReport();
+    }
+
+    function attemptsTableHTML() {
+      if (!state.records.length) {
+        return `<p class="small">Нет попыток.</p>`;
+      }
+
+      const rows = state.records.map((r, i) => {
+        const attempt = r.attempt === undefined ? 1 : r.attempt;
+        return `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${r.phase === "learning" ? "изучение" : "итог"}</td>
+            <td>${escapeHtml(r.blockId)}</td>
+            <td>${attempt}</td>
+            <td style="background:${scoreToColor(r.score)}">${percent(r.score)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      return `
+        <table>
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Фаза</th>
+              <th>Абзац</th>
+              <th>Попытка</th>
+              <th>Результат</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    function renderColoredText(mode) {
+      const container = document.getElementById("coloredText");
+      if (!container) return;
+
+      container.innerHTML = CHAPTER.paragraphs.map(p => {
+        const blocksHtml = p.blocks.map(b => {
+          let score = null;
+          let badge = "";
+
+          if (mode === "learning") {
+            const s = state.learning[b.id];
+            score = s ? s.lastScore : null;
+            badge = `попыток: ${s ? s.attempts : 0}; последний: ${percent(score)}`;
+          } else {
+            score = state.final[b.id] === undefined ? null : state.final[b.id];
+            badge = `итог: ${percent(score)}`;
+          }
+
+          return blockTextHTML(b, badge, score);
+        }).join("");
+
+        return `
+          <section class="paragraph">
+            <h3>${escapeHtml(p.title)}</h3>
+            ${blocksHtml}
+          </section>
+        `;
+      }).join("");
+    }
+
+    function setReportTab(mode) {
+      document.querySelectorAll(".tab").forEach(btn => btn.classList.remove("active"));
+      document.getElementById(`tab-${mode}`).classList.add("active");
+      renderColoredText(mode);
+    }
+
+    function drawProgressChart(records) {
+      const canvas = document.getElementById("progressChart");
+      if (!canvas) return;
+
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, W, H);
+
+      if (!records.length) {
+        ctx.fillStyle = "#333";
+        ctx.font = "16px sans-serif";
+        ctx.fillText("Нет данных", 20, 30);
+        return;
+      }
+
+      const pad = 52;
+      const maxX = Math.max(1, records.length - 1);
+
+      const X = i => records.length === 1
+        ? W / 2
+        : pad + (W - pad * 2) * (i / maxX);
+
+      const Y = s => H - pad - (H - pad * 2) * s;
+
+      ctx.strokeStyle = "#e4e7f2";
+      ctx.lineWidth = 1;
+      for (let s = 0; s <= 1.0001; s += 0.25) {
+        ctx.beginPath();
+        ctx.moveTo(pad, Y(s));
+        ctx.lineTo(W - pad, Y(s));
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "#39415c";
+      ctx.beginPath();
+      ctx.moveTo(pad, pad);
+      ctx.lineTo(pad, H - pad);
+      ctx.lineTo(W - pad, H - pad);
+      ctx.stroke();
+
+      ctx.fillStyle = "#39415c";
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "right";
+
+      [0, PASS_THRESHOLD, 1].forEach(s => {
+        ctx.fillText(`${Math.round(s * 100)}%`, pad - 8, Y(s) + 4);
+      });
+
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = "#d62727";
+      ctx.beginPath();
+      ctx.moveTo(pad, Y(PASS_THRESHOLD));
+      ctx.lineTo(W - pad, Y(PASS_THRESHOLD));
+      ctx.stroke();
+      ctx.restore();
+
+      if (records.length > 1) {
+        ctx.strokeStyle = "#2b50ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        records.forEach((r, i) => {
+          const x = X(i);
+          const y = Y(r.score);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+
+        ctx.stroke();
+      }
+
+      records.forEach((r, i) => {
+        ctx.beginPath();
+        ctx.arc(X(i), Y(r.score), 5, 0, Math.PI * 2);
+        ctx.fillStyle = scoreToColor(r.score);
+        ctx.fill();
+        ctx.strokeStyle = r.phase === "final" ? "#6a0dad" : "#39415c";
+        ctx.lineWidth = r.phase === "final" ? 2.5 : 1.5;
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = "#39415c";
+      ctx.textAlign = "center";
+      ctx.fillText("Попытка 1", X(0), H - pad + 20);
+
+      if (records.length > 1) {
+        ctx.fillText(`Попытка ${records.length}`, X(records.length - 1), H - pad + 20);
+      }
+    }
+
+    function renderReport() {
+      state.phase = "report";
+
+      const learningEntries = Object.values(state.learning);
+      const records = state.records;
+      const learningRecords = records.filter(r => r.phase === "learning");
+      const finalRecords = records.filter(r => r.phase === "final");
+
+      const learningAttempts = learningRecords.length;
+      const totalScoredAttempts = records.length;
+
+      const firstScores = learningEntries.map(s => s.firstScore).filter(v => v !== null);
+      const lastLearningScores = learningEntries.map(s => s.lastScore).filter(v => v !== null);
+      const finalScores = Object.values(state.final);
+
+      const avgFirst = average(firstScores);
+      const avgLastLearning = average(lastLearningScores);
+      const avgFinal = average(finalScores);
+
+      const improvement = (avgFirst !== null && avgFinal !== null)
+        ? avgFinal - avgFirst
+        : null;
+
+      const xAll = records.map((_, i) => i + 1);
+      const yAll = records.map(r => r.score);
+      const corrAll = pearson(xAll, yAll);
+      const slopeAll = linearSlope(xAll, yAll);
+
+      const xLearning = learningRecords.map((_, i) => i + 1);
+      const yLearning = learningRecords.map(r => r.score);
+      const corrLearning = pearson(xLearning, yLearning);
+
+      const pairsAttemptsFinal = learningEntries
+        .filter(s => state.final[s.blockId] !== undefined)
+        .map(s => [s.attempts, state.final[s.blockId]]);
+
+      const corrAttemptsFinal = pearson(
+        pairsAttemptsFinal.map(p => p[0]),
+        pairsAttemptsFinal.map(p => p[1])
+      );
+
+      const app = document.getElementById("app");
+
+      app.innerHTML = `
+        <div class="top-line">${escapeHtml(CHAPTER.title)}</div>
+        <h1>Отчёт о прохождении</h1>
+
+        <div class="summary">
+          <div class="card">
+            <div class="label">Учебных попыток</div>
+            <div class="value">${learningAttempts}</div>
+          </div>
+          <div class="card">
+            <div class="label">Всего оценённых результатов</div>
+            <div class="value">${totalScoredAttempts}</div>
+          </div>
+          <div class="card">
+            <div class="label">Средняя первая попытка</div>
+            <div class="value">${percent(avgFirst)}</div>
+          </div>
+          <div class="card">
+            <div class="label">Средний результат обучения</div>
+            <div class="value">${percent(avgLastLearning)}</div>
+          </div>
+          <div class="card">
+            <div class="label">Средний итоговый тест</div>
+            <div class="value">${percent(avgFinal)}</div>
+          </div>
+          <div class="card">
+            <div class="label">Прирост: итог − первая попытка</div>
+            <div class="value">${formatDelta(improvement)}</div>
+          </div>
+          <div class="card">
+            <div class="label">Корреляция всей истории</div>
+            <div class="value">${corrAll.toFixed(2)}</div>
+          </div>
+          <div class="card">
+            <div class="label">Корреляция только учебных попыток</div>
+            <div class="value">${corrLearning.toFixed(2)}</div>
+          </div>
+          <div class="card">
+            <div class="label">Наклон всей истории</div>
+            <div class="value">${slopeAll.toFixed(3)}</div>
+          </div>
+          <div class="card">
+            <div class="label">Корреляция попыток абзацев и итогового балла</div>
+            <div class="value">${corrAttemptsFinal.toFixed(2)}</div>
+          </div>
+        </div>
+
+        <p class="small">
+          Интерпретация: положительный коэффициент корреляции означает тенденцию к росту результатов с попытками,
+          отрицательный — к снижению, близкий к нулю — отсутствие выраженной тенденции.
+          Након показывает среднее изменение доли правильных ответов за одну попытку.
+        </p>
+
+        <h2>Динамика результатов</h2>
+        <canvas id="progressChart" width="980" height="360"></canvas>
+
+        <h2>Цветовая карта текста</h2>
+        <div class="legend"></div>
+        <div class="small">
+          Красный — 0% правильных ответов, фиолетовый — 100% правильных ответов.
+        </div>
+
+        <div class="tabs">
+          <button id="tab-learning" class="tab active">Учебный проход</button>
+          <button id="tab-final" class="tab">Итоговый тест</button>
+        </div>
+
+        <div id="coloredText"></div>
+
+        <details>
+          <summary>История попыток</summary>
+          ${attemptsTableHTML()}
+        </details>
+
+        <div class="controls">
+          <button id="restartBtn" class="primary">Начать заново</button>
+        </div>
+      `;
+
+      document.getElementById("tab-learning").onclick = () => setReportTab("learning");
+      document.getElementById("tab-final").onclick = () => setReportTab("final");
+      document.getElementById("restartBtn").onclick = renderIntro;
+
+      setReportTab("learning");
+      drawProgressChart(records);
+    }
+
+    renderIntro();
+  </script>
+</body>
+</html>
